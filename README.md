@@ -150,6 +150,10 @@ pnpm --dir frontend dev
 - 单区间走势取主要峰谷与首末日进行比较，段内可能仍有反向波动。
 - 样本只涵盖一个月的匿名品类。无法还原真实商品名，也无法据此推断利润或促销效果。
 
-## 项目来源与许可
+## 项目来源
 
-参考 [didilili/shopkeeper-agent](https://github.com/didilili/shopkeeper-agent) 框架进行二次开发，保留原项目 [MIT 许可证](LICENSE)。京东样本、模型、字体和插件分别遵循各自的使用条款。
+参考 didilili/shopkeeper-agent 框架进行二次开发
+
+## 许可
+
+保留[原项目](https://github.com/didilili/shopkeeper-agent)的 [MIT 许可证](LICENSE)。京东样本、模型、字体和插件分别遵循各自的使用条款。
