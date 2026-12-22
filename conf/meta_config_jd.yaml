@@ -1,0 +1,113 @@
+tables:
+  - name: v_fact_order_item
+    role: fact
+    description: 订单商品明细，一单多行，保留未匹配维度的事实
+    columns:
+      - name: order_ID
+        role: dimension
+        description: 订单编号，同单可有多行，按订单去重
+        alias: [订单号,订单ID]
+        sync: false
+      - name: user_ID
+        role: foreign_key
+        description: 下单用户编号，关联用户表
+        alias: [用户编号,买家ID]
+        sync: false
+      - name: sku_ID
+        role: foreign_key
+        description: 成交商品编码，关联商品表
+        alias: [商品编号,SKU,单品]
+        sync: false
+      - name: order_date
+        role: dimension
+        description: 下单日期，仅2018年3月，时间左闭右开
+        alias: [日期,每天,按日,每日,哪天]
+        sync: false
+      - name: quantity
+        role: measure
+        description: 购买件数，包含赠品
+        alias: [数量,件数]
+        sync: false
+      - name: line_amount
+        role: measure
+        description: 明细实付金额，数量乘实付单价，含负价赠品
+        alias: [销售金额,实付金额]
+        sync: false
+      - name: final_unit_price
+        role: measure
+        description: 优惠后的实付单价，禁止再扣折扣
+        alias: [实付单价,成交单价]
+        sync: false
+      - name: gift_item
+        role: dimension
+        description: 赠品标识，1赠品，0非赠品
+        alias: [赠品,赠送]
+        sync: true
+      - name: type
+        role: dimension
+        description: 交易明细的商品归属，1自营，2第三方
+        alias: [自营,第三方,1P,3P,交易类型]
+        sync: true
+  - name: v_dim_user
+    role: dim
+    description: 用户维度，按user_ID左连接
+    columns:
+      - name: user_ID
+        role: primary_key
+        description: 用户唯一编号
+        alias: [用户ID]
+        sync: false
+      - name: user_level
+        role: dimension
+        description: 用户等级，0至4普通，10企业，-1首单
+        alias: [用户等级,会员等级,企业用户,客户等级,首单用户]
+        sync: true
+      - name: city_level
+        role: dimension
+        description: 城市等级，1至5，空值未知
+        alias: [城市等级,城市级别,城市层级,几线城市,一线城市,二线城市,三线城市,四线城市,五线城市]
+        sync: true
+  - name: v_dim_sku
+    role: dim
+    description: 商品维度，按sku_ID左连接，缺失品牌归未知
+    columns:
+      - name: sku_ID
+        role: primary_key
+        description: 商品唯一编码
+        alias: [商品ID]
+        sync: false
+      - name: brand_ID
+        role: dimension
+        description: 品牌编码，不能还原名称
+        alias: [品牌,牌子]
+        sync: false
+      - name: type
+        role: dimension
+        description: 商品档案归属类型，1自营，2第三方
+        alias: [商品类型,商品归属,SKU类型]
+        sync: true
+metrics:
+  - name: 商品成交额
+    description: SUM(line_amount)，含负价赠品，实付单价已含优惠，不再扣减
+    relevant_columns: [v_fact_order_item.line_amount]
+    alias: [销售额,成交额,实付金额,销售金额,卖了多少钱,总收入,成交金额,支付金额]
+  - name: 订单数
+    description: COUNT(DISTINCT order_ID)，跨组不可直接求和
+    relevant_columns: [v_fact_order_item.order_ID]
+    alias: [订单量,订单笔数,多少单,几单,多少笔订单,订单总数]
+  - name: 销量
+    description: SUM(quantity)，含赠品
+    relevant_columns: [v_fact_order_item.quantity]
+    alias: [销售件数,卖了多少件,售出件数,销售数量,购买数量,件数]
+  - name: 成交用户数
+    description: COUNT(DISTINCT user_ID)，跨组不可直接求和
+    relevant_columns: [v_fact_order_item.user_ID]
+    alias: [购买人数,买家数,下单人数,成交人数,多少人,用户数,买家人数]
+  - name: 成交商品数
+    description: COUNT(DISTINCT sku_ID)，跨组不可直接求和
+    relevant_columns: [v_fact_order_item.sku_ID]
+    alias: [动销SKU数,商品种类数,多少种商品,动销商品数,多少款,商品数,SKU数]
+  - name: 客单价
+    description: SUM(line_amount) / NULLIF(COUNT(DISTINCT order_ID),0)，分母为零不可计算
+    relevant_columns: [v_fact_order_item.line_amount, v_fact_order_item.order_ID]
+    alias: [AOV,平均每单,每单平均,平均订单金额,每笔订单平均,每单均价]

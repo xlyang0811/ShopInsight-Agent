@@ -1,0 +1,96 @@
+/**
+ * 全局样式入口
+ * 明亮数据工作台风格：浅色基底、柔和网格背景、自定义滚动条
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #faf9f6;
+  overflow: hidden;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(170, 143, 89, 0.22);
+  color: #262526;
+}
+
+/* 浅色主题滚动条 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(86, 79, 66, 0.24);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(86, 79, 66, 0.42);
+  background-clip: content-box;
+}
+
+/* 背景网格：浅底上透出细线 */
+.grid-backdrop {
+  background-image:
+    linear-gradient(rgba(170, 143, 89, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(170, 143, 89, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* 顶部柔和光晕，避免纯色背景过于平淡 */
+.ambient-glow {
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(170, 143, 89, 0.08), transparent 70%),
+    radial-gradient(50% 45% at 88% 8%, rgba(86, 79, 66, 0.06), transparent 70%);
+}
+
+/* 浅色玻璃拟态卡片 */
+.glass {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url("./fonts/manrope-700-latin.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url("./fonts/manrope-700-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F}
