@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.14-414246) ![React](https://img.shields.io/badge/React-19-414246) ![LangGraph](https://img.shields.io/badge/LangGraph-1.x-786035) ![License](https://img.shields.io/badge/License-MIT-786035)
 
-[经营案例](#经营案例) · [技术栈](#技术栈) · [快速开始](#快速开始) · [数据口径](#数据口径)
+[经营案例](#经营案例) · [Agent 架构](#agent-架构) · [技术栈](#技术栈) · [项目结构](#项目结构) · [快速开始](#快速开始) · [数据口径](#数据口径)
 
 为电商运营人员提供自然语言分析工作台。复盘销售变化时，可以先确认整体涨跌，再限定商品或人群范围继续追问，减少反复改写 SQL 和核对统计口径的工作。
 
@@ -48,6 +48,38 @@
 
 自营净贡献率达到 **104.84%**，超过用户设定的 90% 门槛。会员分组工具引用了 `filter_scope` 返回的自营筛选结果，对应 SQL 的绑定参数为 `ownership = 1`（自营）。用非 PLUS 用户的销售额降幅 113.96 万元除以自营销售额降幅 186.70 万元，即可复算出 **61.04%**。
 
+## Agent 架构
+
+京东工作台根据问题选择三条分析路径。**LangGraph** 控制查询校验和趋势拆解的执行顺序，**AgentLoop** 让大模型通过 Function Calling 选择工具、读取结果，再决定是否继续分析。
+
+```mermaid
+flowchart TB
+    UI["React 工作台 · 问题与追问条件"] --> API["FastAPI · 任务路由"]
+    API -->|基础查数| A["AgentLoop · 选择查询工具"]
+    API -->|单区间分析| B["区间统计 · 按日或分组聚合"]
+    API -->|两期对比| C["解析基期、本期与筛选条件"]
+    A -->|执行查询| Q["LangGraph · 指标检索与查询计划"]
+    Q --> V["校验计划 · 必要时修复并复检"]
+    V -->|通过| SQL["执行只读 SQL · 核验结果"]
+    B -->|趋势问题| T["LangGraph · 核验走势与按需分段"]
+    T -->|进一步分析| L["AgentLoop · 大模型选择下一步"]
+    C -->|动态策略| L
+    L -->|Function Calling| F["业务工具 · 对比、拆解、分组、筛选"]
+    F -->|回填证据| L
+    SQL --> R["SSE · 返回结论、表格与图表数据"]
+    B -->|常规统计| R
+    T -->|仅判断走势| R
+    L -->|结束分析| R
+    classDef focus fill:#343334,stroke:#343334,color:#fff
+    classDef key fill:#f7f0df,stroke:#a38350,color:#423d38
+    class UI,R focus
+    class A,L,Q,T key
+```
+
+- **如何取数**　[基础查询子图](app/agent/jd_graph.py)通过 Qdrant 和 Elasticsearch 匹配指标、字段和枚举值。服务端校验查询计划后，由 MySQL 聚合订单数据。
+- **何时继续分析**　[两期分析](app/services/jd_analysis.py)支持固定流程和图中的动态策略。以上面的案例为例，系统先核对自营净贡献率，只有超过 90% 才允许把范围缩小到自营商品，继续比较会员身份。
+- **如何处理单区间**　[趋势分析](app/services/jd_trend.py)先用每日销售额验证用户描述的走势。需要解释变化时，再按关键日期拆解订单量和客单价的贡献。
+
 ## 技术栈
 
 | 层次 | 技术与用途 |
@@ -58,6 +90,66 @@
 | 指标检索 | Qdrant 召回语义相近的指标和字段，Elasticsearch 匹配枚举，BGE 提供中文向量 |
 | 数据计算 | MySQL 8、SQLAlchemy、Decimal，完成明细聚合、去重和贡献拆解 |
 | 本地环境 | Docker Compose 管理依赖服务，uv 和 pnpm 锁定依赖版本 |
+
+## 项目结构
+
+```text
+ShopInsight-Agent/
+├── main.py                         # FastAPI 应用入口
+├── app/                            # 后端服务
+│   ├── api/
+│   │   ├── routers/
+│   │   │   ├── query_router.py     # 提问入口与任务分流
+│   │   │   └── meta_router.py      # 数据字典与用户反馈
+│   │   └── schemas/                # 请求参数定义
+│   ├── agent/
+│   │   ├── agent_loop.py           # 模型决策、工具调用与结果回填
+│   │   ├── jd_graph.py             # 京东基础查询子图
+│   │   └── llm_guard.py            # 模型调用与重试控制
+│   ├── services/
+│   │   ├── jd_agent.py             # 京东查询工具与任务上下文
+│   │   ├── jd_query.py             # 查询计划与 SQL 编译
+│   │   ├── jd_window.py            # 单区间统计与分析模式识别
+│   │   ├── jd_trend.py             # 走势核验、分段拆解与追查
+│   │   ├── jd_periods.py           # 周期解析与量价贡献计算
+│   │   ├── jd_analysis.py          # 两期分析策略与业务工具
+│   │   └── jd_explore.py           # 条件判断、排序与范围筛选
+│   ├── entities/                   # 业务实体定义
+│   ├── models/                     # 元数据表映射
+│   ├── prompt/                     # 提示词加载
+│   ├── clients/                    # 数据库、检索和向量服务客户端
+│   ├── repositories/               # 数据访问与检索
+│   ├── conf/                       # 配置加载与类型定义
+│   ├── core/                       # 请求上下文、日志与流式响应
+│   └── scripts/jd/                 # 京东数据初始化
+│       ├── inspect_jd.py           # 原始数据检查
+│       ├── jd_pipeline.py          # 导入、对账与视图发布
+│       ├── jd_rag.py               # 指标知识索引构建与检索
+│       └── schema_jd.sql           # 京东业务表结构
+├── frontend/                       # React 前端
+│   ├── src/
+│   │   ├── App.tsx                 # 会话状态与流式结果处理
+│   │   ├── Workbench.tsx           # 导航、分析工作台与报告
+│   │   ├── Overview.tsx            # 经营概览与趋势图
+│   │   ├── components/             # 输入框、回答、表格与图表
+│   │   └── lib/                    # 接口请求、格式化与本地存储
+│   ├── scripts/jd_overview.py      # 生成首页汇总数据
+│   └── package.json                # 前端依赖与运行命令
+├── conf/
+│   ├── app_config.yaml             # 服务连接与模型配置
+│   └── meta_config_jd.yaml         # 京东指标、字段与别名
+├── prompts/                        # 提示词模板
+├── docker/
+│   ├── docker-compose.yaml         # 本地依赖服务编排
+│   ├── mysql/                      # 元数据库初始化
+│   └── elasticsearch/              # 含中文分词插件的镜像构建
+├── assets/                         # README 产品截图
+├── .env.example                    # 环境变量模板
+├── pyproject.toml                  # Python 版本与依赖声明
+├── uv.lock                         # 后端依赖锁文件
+├── LICENSE                         # 开源许可证
+└── README.md                       # 项目介绍与启动指南
+```
 
 ## 快速开始
 
